@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Generator</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style type="text/tailwindcss">
+  body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  .f { @apply w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-800; }
+  .l { @apply block text-xs font-semibold text-slate-600 space-y-1; }
+  .h { @apply font-bold text-[#14275a] pt-4 border-t border-slate-200; }
+  .btn { @apply rounded-md bg-[#14275a] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500; }
+</style>
+<style>
+  #sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; overflow-wrap: anywhere; }
+  #sheet { --accent: #14275a; --on: #fff; }
+  #sheet .acc-bg { background: var(--accent); color: var(--on); }
+  #sheet .acc-text { color: var(--accent); }
+  #sheet .acc-line { border-color: var(--accent); }
+  @page { size: A4; margin: 0; }
+  @media print {
+    html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    .no-print { display: none !important; }
+    main, #previewWrap { display: block !important; position: static !important; margin: 0 !important; padding: 0 !important; max-width: none !important; max-height: none !important; overflow: visible !important; }
+    #sheet { width: 210mm !important; max-width: none !important; min-height: 0 !important; margin: 0 !important; padding: 14mm !important; box-shadow: none !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+    tr, .keep { break-inside: avoid; }
+  }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+<div id="lock" class="no-print min-h-screen flex items-center justify-center bg-[#14275a] p-4">
+  <form id="lockForm" class="w-full max-w-sm rounded-xl bg-white p-7 space-y-4">
+    <h1 class="text-2xl font-extrabold text-[#14275a]">Invoice Generator</h1>
+    <p class="text-sm text-slate-600">Masukkan kode akses Anda untuk mulai membuat invoice.</p>
+    <label class="l">Kode Akses<input id="code" class="f" autocomplete="off" required></label>
+    <p id="err" class="text-sm text-red-600" role="alert"></p>
+    <button class="btn w-full">Masuk</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="no-print flex items-center justify-between gap-2 bg-[#14275a] px-4 py-3 text-white">
+    <h1 class="font-extrabold">Invoice Generator</h1>
+    <div class="flex gap-2">
+      <button id="logout" class="rounded-md border border-white/40 px-3 py-2 text-sm">Keluar</button>
+      <button id="pdf" class="rounded-md bg-white px-4 py-2 text-sm font-bold text-[#14275a]">Download PDF</button>
+    </div>
+  </header>
+
+  <main class="mx-auto grid max-w-7xl gap-5 p-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start">
+    <section id="form" class="no-print space-y-3 rounded-xl bg-white p-5">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="save" type="button" class="btn">Simpan ke riwayat</button>
+        <button id="baru" type="button" class="rounded-md border border-[#14275a] px-4 py-2 text-sm font-semibold text-[#14275a]">Invoice baru</button>
+        <span id="status" class="text-xs text-slate-500" role="status"></span>
+      </div>
+      <p class="l">Warna aksen invoice</p>
+      <div class="flex flex-wrap items-center gap-2"><button type="button" data-color="#14275a" aria-label="Biru navy" title="Biru navy" class="h-8 w-8 rounded-full border border-slate-300" style="background:#14275a"></button><button type="button" data-color="#0f766e" aria-label="Toska" title="Toska" class="h-8 w-8 rounded-full border border-slate-300" style="background:#0f766e"></button><button type="button" data-color="#166534" aria-label="Hijau" title="Hijau" class="h-8 w-8 rounded-full border border-slate-300" style="background:#166534"></button><button type="button" data-color="#9f1239" aria-label="Marun" title="Marun" class="h-8 w-8 rounded-full border border-slate-300" style="background:#9f1239"></button><button type="button" data-color="#6d28d9" aria-label="Ungu" title="Ungu" class="h-8 w-8 rounded-full border border-slate-300" style="background:#6d28d9"></button><button type="button" data-color="#111827" aria-label="Hitam" title="Hitam" class="h-8 w-8 rounded-full border border-slate-300" style="background:#111827"></button><input id="warna" type="color" value="#14275a" aria-label="Warna lain" class="h-8 w-10"></div>
+      <h2 class="h">Riwayat invoice</h2>
+      <input id="cari" class="f" placeholder="Cari nomor atau nama klien" aria-label="Cari riwayat">
+      <div id="riwayat" class="max-h-60 space-y-2 overflow-auto"></div>
+
+      <h2 class="h">Pemilik bisnis</h2>
+      <label class="l">Profil tersimpan<select id="profil" class="f"></select></label>
+      <div class="flex gap-3">
+        <button id="simpanProfil" type="button" class="btn">Simpan profil</button>
+        <button id="hapusProfil" type="button" class="text-xs font-semibold text-red-600">Hapus profil</button>
+      </div>
+      <p class="text-xs text-slate-500">Profil menyimpan data bisnis, logo, rekening, penandatangan, dan warna.</p>
+      <label class="l">Logo bisnis<input id="logo" type="file" accept="image/*" class="f"></label>
+      <button id="delLogo" type="button" class="text-xs font-semibold text-red-600">Hapus logo</button>
+      <label class="l">Nama bisnis<input id="bisnis" class="f" value="CV Maju Bersama"></label>
+      <label class="l">Nama pemilik<input id="pemilik" class="f"></label>
+      <label class="l">NPWP (opsional)<input id="npwp" class="f"></label>
+      <label class="l">Alamat<textarea id="alamat" class="f" rows="2">Jl. Merdeka No. 10, Jakarta</textarea></label>
+      <label class="l">No. HP / Email<input id="kontak" class="f" value="0812-3456-7890"></label>
+
+      <h2 class="h">Klien</h2>
+      <label class="l">Nama klien<input id="klien" class="f" value="PT Sinar Abadi"></label>
+      <label class="l">Alamat klien<textarea id="alamatKlien" class="f" rows="2">Jl. Sudirman No. 25, Bandung</textarea></label>
+
+      <h2 class="h">Detail invoice</h2>
+      <label class="l">Nomor invoice<input id="nomor" class="f" value="INV-001"></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="l">Tanggal terbit<input id="terbit" type="date" class="f"></label>
+        <label class="l">Jatuh tempo<input id="tempo" type="date" class="f"></label>
+      </div>
+
+      <h2 class="h">Barang / jasa</h2>
+      <div id="rows" class="space-y-3"></div>
+      <button id="add" type="button" class="btn">+ Tambah item</button>
+
+      <h2 class="h">Total dan pembayaran</h2>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="l">Diskon (%)<input id="diskon" type="number" min="0" max="100" step="any" class="f" value="0"></label>
+        <label class="l">Pajak / PPN (%)<input id="pajak" type="number" min="0" max="100" step="any" class="f" value="11"></label>
+      </div>
+      <label class="l">Catatan / rekening pembayaran<textarea id="catatan" class="f" rows="3">Transfer ke BCA 1234567890 a.n. CV Maju Bersama</textarea></label>
+      <label class="l">Nama penandatangan<input id="ttd" class="f" value="Budi Santoso"></label>
+      <label class="l">Jabatan<input id="jabatan" class="f" value="Direktur"></label>
+    </section>
+
+    <div id="previewWrap" class="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-auto">
+      <article id="sheet" class="mx-auto min-h-[297mm] w-full max-w-[210mm] bg-white p-5 sm:p-10 text-sm shadow-lg">
+        <div class="flex justify-between gap-4 border-b-4 acc-line pb-5">
+          <div class="min-w-0">
+            <img id="pLogo" alt="Logo bisnis" class="mb-3 max-h-20 max-w-[180px] object-contain" hidden>
+            <p class="text-lg font-bold" data-p="bisnis"></p>
+            <p class="whitespace-pre-line text-slate-600" data-p="alamat"></p>
+            <p class="text-slate-600" data-p="kontak"></p>
+            <p class="text-slate-600" id="pPemilik"></p>
+            <p class="text-slate-600" id="pNpwp"></p>
+          </div>
+          <div class="text-right">
+            <h2 class="text-3xl font-extrabold acc-text">INVOICE</h2>
+            <p class="font-semibold" data-p="nomor"></p>
+          </div>
+        </div>
+
+        <div class="my-5 flex justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-slate-500">Ditagihkan kepada</p>
+            <p class="font-bold" data-p="klien"></p>
+            <p class="whitespace-pre-line text-slate-600" data-p="alamatKlien"></p>
+          </div>
+          <div class="text-right">
+            <p class="text-slate-500">Tanggal terbit</p><p class="mb-2 font-semibold" id="pTerbit"></p>
+            <p class="text-slate-500">Jatuh tempo</p><p class="font-semibold" id="pTempo"></p>
+          </div>
+        </div>
+
+        <table class="w-full text-xs sm:text-sm">
+          <thead class="acc-bg">
+            <tr><th class="p-2 text-left">Barang / Jasa</th><th class="p-2 text-right">Qty</th><th class="p-2 text-right">Harga Satuan</th><th class="p-2 text-right">Jumlah</th></tr>
+          </thead>
+          <tbody id="pRows"></tbody>
+        </table>
+
+        <dl class="keep ml-auto mt-4 grid w-full max-w-xs grid-cols-2 gap-y-1 text-right">
+          <dt>Subtotal</dt><dd id="sub"></dd>
+          <dt id="lDisc"></dt><dd id="disc"></dd>
+          <dt id="lTax"></dt><dd id="tax"></dd>
+          <dt class="mt-2 acc-bg p-2 text-left font-bold">Grand Total</dt>
+          <dd id="total" class="mt-2 acc-bg p-2 font-bold"></dd>
+        </dl>
+
+        <div class="keep mt-8 flex justify-between gap-6">
+          <div class="min-w-0 flex-1">
+            <p class="font-bold acc-text">Catatan pembayaran</p>
+            <p class="whitespace-pre-line text-slate-600" data-p="catatan"></p>
+          </div>
+          <div class="w-40 text-center">
+            <p>Hormat kami,</p>
+            <div class="h-20 border-b border-slate-400"></div>
+            <p class="mt-1 font-bold" data-p="ttd"></p>
+            <p class="text-slate-600" data-p="jabatan"></p>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+</div>
+
+<script>
+const CODES = ['INV-2026A', 'INV-2026B', 'INV-2026C', 'PRO-991', 'PRO-992'];
+const KEY = 'invoiceAccess';
+const $ = id => document.getElementById(id);
+const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+let items = [{ nama: 'Jasa desain website', qty: 1, harga: 1500000 }];
+
+function enter(ok) { $('lock').hidden = ok; $('app').hidden = !ok; }
+let saved = null;
+try { saved = localStorage.getItem(KEY); } catch (e) {}
+enter(CODES.includes(saved));
+
+$('lockForm').onsubmit = e => {
+  e.preventDefault();
+  const code = $('code').value.trim().toUpperCase();
+  if (!CODES.includes(code)) { $('err').textContent = 'Kode akses tidak valid. Periksa lalu coba lagi.'; return; }
+  try { localStorage.setItem(KEY, code); } catch (err) {}
+  $('err').textContent = '';
+  enter(true);
+};
+$('logout').onclick = () => {
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  $('code').value = '';
+  enter(false);
+};
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  n.className = cls || '';
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function input(label, value, type, onInput) {
+  const wrap = el('label', 'l', label);
+  const i = el('input', 'f');
+  i.type = type;
+  i.value = value;
+  i.oninput = () => { onInput(i); preview(); };
+  wrap.append(i);
+  return wrap;
+}
+
+function formRows() {
+  $('rows').replaceChildren(...items.map((it, idx) => {
+    const box = el('div', 'rounded-lg bg-slate-50 p-3 space-y-2');
+    const grid = el('div', 'grid grid-cols-[5rem_1fr] gap-2');
+    const qty = input('Qty', it.qty, 'number', i => it.qty = Math.max(0, +i.value || 0));
+    qty.lastChild.min = 0;
+    qty.lastChild.step = 'any';
+    const price = input('Harga satuan', rp(it.harga), 'text', i => {
+      it.harga = +i.value.replace(/\D/g, '') || 0;
+      i.value = it.harga ? rp(it.harga) : '';
+    });
+    price.lastChild.inputMode = 'numeric';
+    grid.append(qty, price);
+    const del = el('button', 'text-xs font-semibold text-red-600', 'Hapus item');
+    del.type = 'button';
+    del.onclick = () => { items.splice(idx, 1); formRows(); preview(); };
+    box.append(input('Nama barang / jasa', it.nama, 'text', i => it.nama = i.value), grid, del);
+    return box;
+  }));
+}
+
+const tanggal = v => v ? new Date(v + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
+const persen = id => Math.min(100, Math.max(0, +$(id).value || 0));
+
+const DATA = 'invoiceData';
+const FIELDS = ['pemilik','npwp','bisnis','alamat','kontak','klien','alamatKlien','nomor','terbit','tempo','diskon','pajak','catatan','ttd','jabatan','warna'];
+let logoData = '';
+
+const HISTORY = 'invoiceHistory', PROFILES = 'invoiceProfiles';
+const PROFILE_FIELDS = ['bisnis','pemilik','alamat','kontak','npwp','catatan','ttd','jabatan','warna'];
+
+function read(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+}
+function write(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) {
+    $('status').textContent = 'Gagal menyimpan: penyimpanan browser penuh atau diblokir';
+    return false;
+  }
+}
+function snapshot(fields = FIELDS) {
+  const data = { logo: logoData };
+  fields.forEach(id => data[id] = $(id).value);
+  return data;
+}
+function apply(data, fields = FIELDS) {
+  fields.forEach(id => $(id).value = data[id] ?? '');
+  setLogo(data.logo || '');
+}
+function save() {
+  if (write(DATA, { ...snapshot(), items })) $('status').textContent = 'Draf tersimpan otomatis';
+}
+function load() {
+  const data = read(DATA, null);
+  if (data) {
+    FIELDS.forEach(id => { if (typeof data[id] === 'string') $(id).value = data[id]; });
+    if (Array.isArray(data.items)) items = data.items;
+    setLogo(data.logo || '');
+  }
+  daftarRiwayat();
+  daftarProfil();
+}
+
+function arsipkan() {
+  const list = read(HISTORY, []);
+  const nomor = $('nomor').value.trim();
+  if (!nomor) { alert('Isi nomor invoice terlebih dahulu.'); return false; }
+  const i = list.findIndex(x => x.nomor === nomor);
+  if (i >= 0 && list[i].klien !== $('klien').value &&
+      !confirm(`Nomor ${nomor} sudah dipakai untuk klien "${list[i].klien}". Timpa?`)) return false;
+  if (i >= 0) list.splice(i, 1);
+  list.unshift({ ...snapshot(), nomor, items, total: $('total').textContent });
+  if (!write(HISTORY, list)) return false;
+  daftarRiwayat();
+  $('status').textContent = 'Masuk ke riwayat';
+  return true;
+}
+function daftarRiwayat() {
+  const q = $('cari').value.toLowerCase();
+  const list = read(HISTORY, []).filter(x => (x.nomor + ' ' + x.klien).toLowerCase().includes(q));
+  $('riwayat').replaceChildren(...list.map(x => {
+    const row = el('div', 'flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-xs');
+    const info = el('div', 'min-w-0 break-words');
+    info.append(el('p', 'font-bold', `${x.nomor}, ${x.klien || 'Tanpa nama'}`), el('p', 'text-slate-500', `${tanggal(x.terbit)}, ${x.total}`));
+    const open = el('button', 'font-semibold text-blue-800', 'Buka');
+    open.type = 'button';
+    open.onclick = () => {
+      if (!confirm(`Buka ${x.nomor}? Isi form saat ini akan diganti.`)) return;
+      apply(x);
+      items = JSON.parse(JSON.stringify(x.items));
+      formRows();
+      preview();
+    };
+    const del = el('button', 'font-semibold text-red-600', 'Hapus');
+    del.type = 'button';
+    del.onclick = () => {
+      if (!confirm(`Hapus ${x.nomor} dari riwayat?`)) return;
+      write(HISTORY, read(HISTORY, []).filter(y => y.nomor !== x.nomor));
+      daftarRiwayat();
+    };
+    const aksi = el('div', 'flex gap-3');
+    aksi.append(open, del);
+    row.append(info, aksi);
+    return row;
+  }));
+  if (!list.length) $('riwayat').append(el('p', 'text-xs text-slate-500', q ? 'Tidak ada invoice yang cocok.' : 'Belum ada riwayat. Tekan "Simpan ke riwayat".'));
+}
+function daftarProfil(pilih = '') {
+  $('profil').replaceChildren(new Option('Pilih profil', ''), ...read(PROFILES, []).map(x => new Option(x.bisnis, x.bisnis)));
+  $('profil').value = pilih;
+}
+function setLogo(src) {
+  logoData = src;
+  if (src) $('pLogo').src = src; else $('pLogo').removeAttribute('src');
+  $('pLogo').hidden = !src;
+}
+function warnai() {
+  const c = $('warna').value;
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  $('sheet').style.setProperty('--accent', c);
+  $('sheet').style.setProperty('--on', r * .299 + g * .587 + b * .114 > 160 ? '#111827' : '#fff');
+  // warna muda diganti gelap untuk teks di kertas putih
+  document.querySelectorAll('#sheet .acc-text').forEach(n => n.style.color = r * .299 + g * .587 + b * .114 > 160 ? '#111827' : '');
+}
+
+function preview() {
+  warnai();
+  $('pPemilik').textContent = $('pemilik').value && 'Pemilik: ' + $('pemilik').value;
+  $('pNpwp').textContent = $('npwp').value && 'NPWP: ' + $('npwp').value;
+  document.querySelectorAll('[data-p]').forEach(n => n.textContent = $(n.dataset.p).value);
+  $('pTerbit').textContent = tanggal($('terbit').value);
+  $('pTempo').textContent = tanggal($('tempo').value);
+  let sub = 0;
+  $('pRows').replaceChildren(...items.map(it => {
+    const jumlah = Math.round(it.qty * it.harga);
+    sub += jumlah;
+    const tr = el('tr', 'border-b border-slate-200 align-top');
+    tr.append(el('td', 'p-2', it.nama || '-'), el('td', 'p-2 text-right', it.qty.toLocaleString('id-ID')),
+      el('td', 'p-2 text-right', rp(it.harga)), el('td', 'p-2 text-right', rp(jumlah)));
+    return tr;
+  }));
+  const d = persen('diskon'), p = persen('pajak');
+  const disc = Math.round(sub * d / 100);
+  const tax = Math.round((sub - disc) * p / 100);
+  $('sub').textContent = rp(sub);
+  $('lDisc').textContent = `Diskon (${d.toLocaleString('id-ID')}%)`;
+  $('disc').textContent = (disc ? '- ' : '') + rp(disc);
+  $('lTax').textContent = `Pajak/PPN (${p.toLocaleString('id-ID')}%)`;
+  $('tax').textContent = rp(tax);
+  $('total').textContent = rp(sub - disc + tax);
+  save();
+}
+
+const iso = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('terbit').value = iso(new Date());
+$('tempo').value = iso(new Date(Date.now() + 14 * 864e5));
+
+$('form').addEventListener('input', preview);
+$('add').onclick = () => { items.push({ nama: '', qty: 1, harga: 0 }); formRows(); preview(); };
+$('logo').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 400 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k) || 400;
+      c.height = Math.round(img.height * k) || 400;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      setLogo(c.toDataURL('image/png'));
+      save();
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+};
+$('delLogo').onclick = () => { $('logo').value = ''; setLogo(''); save(); };
+$('save').onclick = arsipkan;
+$('cari').oninput = daftarRiwayat;
+$('simpanProfil').onclick = () => {
+  const nama = $('bisnis').value.trim();
+  if (!nama) { alert('Isi nama bisnis terlebih dahulu.'); return; }
+  const list = read(PROFILES, []).filter(x => x.bisnis !== nama);
+  list.push({ ...snapshot(PROFILE_FIELDS), bisnis: nama });
+  if (!write(PROFILES, list)) return;
+  daftarProfil(nama);
+  $('status').textContent = 'Profil tersimpan';
+};
+$('hapusProfil').onclick = () => {
+  const nama = $('profil').value;
+  if (!nama || !confirm(`Hapus profil "${nama}"?`)) return;
+  write(PROFILES, read(PROFILES, []).filter(x => x.bisnis !== nama));
+  daftarProfil();
+};
+$('profil').onchange = () => {
+  const x = read(PROFILES, []).find(y => y.bisnis === $('profil').value);
+  if (x) { apply(x, PROFILE_FIELDS); preview(); }
+};
+document.querySelectorAll('[data-color]').forEach(btn => btn.onclick = () => { $('warna').value = btn.dataset.color; preview(); });
+$('baru').onclick = () => {
+  if (!confirm('Buat invoice baru? Invoice ini disimpan ke riwayat, lalu data klien dan item dikosongkan.')) return;
+  if (!arsipkan()) return;
+  $('nomor').value = $('nomor').value.replace(/(\d+)(?!.*\d)/, m => String(+m + 1).padStart(m.length, '0'));
+  $('klien').value = $('alamatKlien').value = '';
+  $('diskon').value = 0;
+  $('terbit').value = iso(new Date());
+  $('tempo').value = iso(new Date(Date.now() + 14 * 864e5));
+  items = [{ nama: '', qty: 1, harga: 0 }];
+  formRows();
+  preview();
+};
+$('pdf').onclick = () => {
+  if (!arsipkan()) return;
+  const old = document.title;
+  document.title = 'Invoice-' + $('nomor').value;
+  window.print();
+  document.title = old;
+};
+
+load();
+formRows();
+preview();
+</script>
+</body>
+</html>
